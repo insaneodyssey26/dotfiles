@@ -75,6 +75,7 @@ PanelWindow {
     }
 
     function open() {
+        appService.refresh()
         root.query = ""
         root.selectedIndex = 0
         root.isOpen = true

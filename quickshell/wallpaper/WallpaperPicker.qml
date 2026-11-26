@@ -10,8 +10,17 @@ PanelWindow {
     id: root
 
     property bool isOpen: false
+    property string query: ""
     property int selectedIndex: 0
     property var wallpapers: []
+
+    property var filteredWallpapers: {
+        let q = root.query.trim().toLowerCase()
+        if (!q) return root.wallpapers
+        return root.wallpapers.filter(w =>
+            w.name.toLowerCase().includes(q) || w.file.toLowerCase().includes(q)
+        )
+    }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: root.isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -29,20 +38,23 @@ PanelWindow {
 
     Process {
         id: listProc
-        command: ["bash", "-c", "ls -1 /home/masum/dotfiles/wallpapers | grep -E '\\.(jpg|jpeg|png|webp)$'"]
+        command: ["bash", "-c", "find /home/masum/wallpapers /home/masum/dotfiles/wallpapers -maxdepth 1 -type f 2>/dev/null | grep -iE '\\.(jpg|jpeg|png|webp)$' | sort"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let lines = text.trim().split("\n")
                 let res = []
+                let seen = {}
                 for (let i = 0; i < lines.length; i++) {
-                    let file = lines[i].trim()
-                    if (file) {
-                        res.push({
-                            name: file.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "),
-                            file: file,
-                            path: "/home/masum/dotfiles/wallpapers/" + file
-                        })
-                    }
+                    let fullPath = lines[i].trim()
+                    if (!fullPath) continue
+                    let file = fullPath.split("/").pop()
+                    if (seen[file]) continue
+                    seen[file] = true
+                    res.push({
+                        name: file.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "),
+                        file: file,
+                        path: fullPath
+                    })
                 }
                 root.wallpapers = res
             }
@@ -55,9 +67,10 @@ PanelWindow {
 
     onIsOpenChanged: {
         if (root.isOpen) {
+            root.query = ""
             root.selectedIndex = 0
             listProc.running = true
-            keyHandler.forceActiveFocus()
+            searchInput.forceActiveFocus()
         }
     }
 
@@ -81,8 +94,8 @@ PanelWindow {
     }
 
     function triggerSelected() {
-        if (root.wallpapers.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.wallpapers.length) {
-            selectWallpaper(root.wallpapers[root.selectedIndex])
+        if (root.filteredWallpapers.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.filteredWallpapers.length) {
+            selectWallpaper(root.filteredWallpapers[root.selectedIndex])
         }
     }
 
@@ -142,14 +155,50 @@ PanelWindow {
                     Layout.alignment: Qt.AlignVCenter
                 }
 
-                Text {
-                    text: "Select Wallpaper"
+                TextInput {
+                    id: searchInput
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
                     font.family: "Geist"
                     font.pixelSize: 14
-                    font.bold: true
                     color: Colors.colText
-                    Layout.alignment: Qt.AlignVCenter
+                    clip: true
+                    selectByMouse: true
+                    text: root.query
+                    onTextChanged: {
+                        root.query = text
+                        root.selectedIndex = 0
+                    }
+
+                    Text {
+                        anchors.fill: parent
+                        verticalAlignment: Text.AlignVCenter
+                        text: "Search wallpapers..."
+                        font.family: "Geist"
+                        font.pixelSize: 14
+                        color: Colors.colTextMuted
+                        visible: !searchInput.text
+                    }
+
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_Escape) {
+                            root.close()
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            root.triggerSelected()
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Down) {
+                            if (root.selectedIndex < root.filteredWallpapers.length - 1) {
+                                root.selectedIndex++
+                            }
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Up) {
+                            if (root.selectedIndex > 0) {
+                                root.selectedIndex--
+                            }
+                            event.accepted = true
+                        }
+                    }
                 }
 
                 Text {
@@ -177,7 +226,7 @@ PanelWindow {
                 currentIndex: root.selectedIndex
                 highlightFollowsCurrentItem: true
                 highlightMoveDuration: 120
-                model: root.wallpapers
+                model: root.filteredWallpapers
 
                 delegate: Rectangle {
                     id: delegateItem
