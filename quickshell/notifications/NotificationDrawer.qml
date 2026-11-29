@@ -22,7 +22,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
 
     // Window is visible when drawer is open OR while animating back out
-    visible: NotificationManager.drawerOpen || drawerBody.x < (drawerWindow.width - 5)
+    visible: NotificationManager.drawerOpen || drawerBody.anchors.rightMargin > (-drawerBody.width - 5)
 
     // Full-screen backdrop area: covers the screen to the left of the drawer.
     // Clicking anywhere in this area closes the drawer!
@@ -91,8 +91,10 @@ PanelWindow {
         anchors {
             top: parent.top
             bottom: parent.bottom
+            right: parent.right
             topMargin: 52
             bottomMargin: 14
+            rightMargin: NotificationManager.drawerOpen ? 14 : (-width - 20)
         }
         width: 400
         radius: 20
@@ -100,10 +102,7 @@ PanelWindow {
         border.color: "transparent"
         border.width: 0
 
-        // Initialize strictly off-screen to the right (x: drawerWindow.width + 10)
-        x: drawerWindow.width > 0 ? (NotificationManager.drawerOpen ? (drawerWindow.width - width - 14) : (drawerWindow.width + 20)) : 2000
-
-        Behavior on x {
+        Behavior on anchors.rightMargin {
             NumberAnimation {
                 duration: 280
                 easing.type: NotificationManager.drawerOpen ? Easing.OutBack : Easing.InCubic

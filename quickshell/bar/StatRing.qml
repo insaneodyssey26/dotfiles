@@ -81,7 +81,7 @@ Item {
                 visible: root.detail.length > 0
                 text: root.detail
                 font.family: "Geist"
-                font.pixelSize: 9
+                font.pixelSize: 11
                 font.bold: true
                 color: Colors.colTextMuted
             }
