@@ -85,7 +85,7 @@ Item {
             Layout.fillWidth: true
             spacing: 0
             Repeater {
-                model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+                model: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
                 Item {
                     Layout.fillWidth: true
                     height: 22
@@ -122,8 +122,7 @@ Item {
                         let year = root.viewingDate.getFullYear()
                         let month = root.viewingDate.getMonth()
                         let firstDayIndex = new Date(year, month, 1).getDay()
-                        // convert Sunday=0 to Monday=0
-                        let startOffset = (firstDayIndex === 0 ? 6 : firstDayIndex - 1)
+                        let startOffset = firstDayIndex
                         let daysInMonth = new Date(year, month + 1, 0).getDate()
                         let daysInPrevMonth = new Date(year, month, 0).getDate()
 
