@@ -37,6 +37,12 @@ Rectangle {
         id: powerActionProc
     }
 
+    function runPowerAction(cmd) {
+        powerActionProc.command = cmd
+        powerActionProc.running = true
+        PopupManager.closeAll()
+    }
+
     BarPopup {
         id: pwrPopup
         name: "power"
@@ -101,14 +107,18 @@ Rectangle {
                         property: "holdProgress"
                         from: 0.0
                         to: 1.0
-                        duration: 5000
+                        duration: 3000
                         running: actionRow.holding
-                        onFinished: {
-                            if (actionRow.holding && actionRow.holdProgress >= 1.0) {
-                                actionRow.holding = false
-                                actionRow.holdProgress = 0.0
-                                root.runPowerAction(modelData.cmd)
-                            }
+                    }
+
+                    Timer {
+                        id: holdTimer
+                        interval: 3000
+                        running: actionRow.holding
+                        onTriggered: {
+                            actionRow.holding = false
+                            actionRow.holdProgress = 0.0
+                            root.runPowerAction(modelData.cmd)
                         }
                     }
 
@@ -130,7 +140,7 @@ Rectangle {
 
                         Text {
                             Layout.fillWidth: true
-                            text: actionRow.holding ? ("Hold (" + Math.ceil(5 * (1 - actionRow.holdProgress)) + "s)...") : modelData.label
+                            text: actionRow.holding ? ("Hold (" + Math.ceil(3 * (1 - actionRow.holdProgress)) + "s)...") : modelData.label
                             font.family: "Geist"
                             font.pixelSize: 13
                             font.bold: modelData.danger || actionRow.holding
