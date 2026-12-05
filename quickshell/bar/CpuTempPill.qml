@@ -158,21 +158,21 @@ Rectangle {
                 }
             }
 
-            // Memory Bar
+            // VRAM Bar
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "Memory"; font.family: "Geist"; font.pixelSize: 12; font.bold: true; color: Colors.colText }
+                    Text { text: "VRAM"; font.family: "Geist"; font.pixelSize: 12; font.bold: true; color: Colors.colText }
                     Item { Layout.fillWidth: true }
-                    Text { text: sysMon.memStr + " (" + Math.round(sysMon.memUsage) + "%)"; font.family: "Geist"; font.pixelSize: 11; color: Colors.colTextMuted }
+                    Text { text: sysMon.gpuMemStr + " (" + Math.round(sysMon.gpuMemPct) + "%)"; font.family: "Geist"; font.pixelSize: 11; color: Colors.colTextMuted }
                 }
                 Rectangle {
                     Layout.fillWidth: true; height: 7; radius: 3.5; color: Qt.rgba(1, 1, 1, 0.08)
                     Rectangle {
                         height: parent.height; radius: 3.5
-                        width: Math.max(6, Math.min(parent.width, (sysMon.memUsage / 100) * parent.width))
+                        width: Math.max(6, Math.min(parent.width, (sysMon.gpuMemPct / 100) * parent.width))
                         color: Colors.colPrimary
                         Behavior on width { NumberAnimation { duration: 200 } }
                     }
