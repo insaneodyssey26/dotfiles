@@ -67,6 +67,7 @@ RowLayout {
             spacing: 2
 
             KeyboardPill {}
+            VimPill {}
             NotificationPill {}
             PowerPill {}
         }
