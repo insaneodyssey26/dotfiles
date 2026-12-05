@@ -87,7 +87,7 @@ Scope {
         margins.top: root.barHeight
         margins.left: root.anchorX
         implicitWidth: root.bodyWidth + root.flare * 2
-        implicitHeight: Math.max(root.bodyHeight, root.shownHeight)
+        implicitHeight: root.bodyHeight
         mask: Region { item: frame }
 
         WlrLayershell.layer: WlrLayer.Overlay

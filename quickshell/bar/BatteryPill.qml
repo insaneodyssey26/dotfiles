@@ -115,142 +115,164 @@ Rectangle {
         }
     }
 
+    property bool acOnline: false
+
+    FileView {
+        id: acFile
+        path: "/sys/class/power_supply/ACAD/online"
+        onLoaded: {
+            root.acOnline = (text().trim() === "1")
+        }
+    }
+
     BarPopup {
         id: batPopup
         name: "battery"
         target: root
         bodyWidth: 300
-        bodyHeight: mainBatCol.implicitHeight + 32
-        onOpened: brightFile.reload()
+        bodyHeight: 244
+        onOpened: {
+            brightFile.reload()
+            acFile.reload()
+        }
 
         ColumnLayout {
             id: mainBatCol
             anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
+            anchors.margins: 18
+            spacing: 14
 
+            // Hero Battery Header
             RowLayout {
                 Layout.fillWidth: true
-                Text {
-                    text: "Battery Status"
-                    font.family: "Geist"
-                    font.pixelSize: 14
-                    font.bold: true
-                    color: Colors.colText
-                }
-                Item { Layout.fillWidth: true }
-                Text {
-                    text: Math.round(root.pct) + "%"
-                    font.family: "Geist"
-                    font.pixelSize: 13
-                    font.bold: true
-                    color: Colors.colPrimary
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 12
-                radius: 6
-                color: Qt.rgba(1, 1, 1, 0.1)
+                spacing: 10
 
                 Rectangle {
-                    height: parent.height
-                    radius: 6
-                    color: root.pct < 20 ? Colors.colError : Colors.colPrimary
-                    width: (root.pct / 100) * parent.width
-                }
-            }
+                    width: 32
+                    height: 32
+                    radius: 10
+                    color: root.pct < 20
+                        ? Qt.rgba(Colors.colError.r, Colors.colError.g, Colors.colError.b, 0.16)
+                        : Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.14)
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 36
-                radius: 8
-                color: Qt.rgba(1, 1, 1, 0.08)
-
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 8
                     Text {
+                        anchors.centerIn: parent
                         text: root.charging ? "󱐋" : "󰁹"
                         font.family: "Symbols Nerd Font"
-                        font.pixelSize: 15
-                        color: Colors.colPrimary
+                        font.pixelSize: 16
+                        color: root.pct < 20 ? Colors.colError : Colors.colPrimary
                     }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
                     Text {
-                        text: root.charging ? "Charging AC connected" : "Discharging on battery"
+                        text: "Battery"
                         font.family: "Geist"
-                        font.pixelSize: 12
+                        font.pixelSize: 14
                         font.bold: true
                         color: Colors.colText
                     }
+                    Text {
+                        text: root.charging ? "Charging" : (root.acOnline ? "Plugged In" : "On Battery")
+                        font.family: "Geist"
+                        font.pixelSize: 11
+                        color: Colors.colTextMuted
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    text: Math.round(root.pct) + "%"
+                    font.family: "Geist"
+                    font.pixelSize: 16
+                    font.bold: true
+                    color: root.pct < 20 ? Colors.colError : Colors.colPrimary
+                    Layout.alignment: Qt.AlignVCenter
+                }
+            }
+
+            // Sleek Battery Bar
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 8
+                radius: 4
+                color: Qt.rgba(1, 1, 1, 0.08)
+
+                Rectangle {
+                    height: parent.height
+                    radius: 4
+                    color: root.pct < 20 ? Colors.colError : Colors.colPrimary
+                    width: Math.max(8, (root.pct / 100) * parent.width)
+                    Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Qt.rgba(1, 1, 1, 0.08)
+                color: Qt.rgba(1, 1, 1, 0.07)
             }
 
-            RowLayout {
+            // Screen Brightness
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 24
-                Layout.leftMargin: 4
-                Layout.rightMargin: 4
                 spacing: 8
 
-                Text {
-                    text: root.brightnessVal > 60 ? "󰃠" : (root.brightnessVal > 30 ? "󰃟" : "󰃞")
-                    font.family: "Symbols Nerd Font"
-                    font.pixelSize: 15
-                    color: Colors.colPrimary
-                    Layout.alignment: Qt.AlignVCenter
-                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
 
-                Text {
-                    text: "Screen Brightness"
-                    font.family: "Geist"
-                    font.pixelSize: 13
-                    font.bold: true
-                    color: Colors.colText
-                    Layout.alignment: Qt.AlignVCenter
-                }
+                    Text {
+                        text: root.brightnessVal > 60 ? "󰃠" : (root.brightnessVal > 30 ? "󰃟" : "󰃞")
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 14
+                        color: Colors.colPrimary
+                    }
 
-                Item { Layout.fillWidth: true }
+                    Text {
+                        text: "Brightness"
+                        font.family: "Geist"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Colors.colText
+                    }
 
-                Text {
-                    text: Math.round(root.brightnessVal) + "%"
-                    font.family: "Geist"
-                    font.pixelSize: 12
-                    font.bold: true
-                    color: Colors.colPrimary
-                    Layout.alignment: Qt.AlignVCenter
-                }
-            }
+                    Item { Layout.fillWidth: true }
 
-            Rectangle {
-                id: brightTrack
-                Layout.fillWidth: true
-                Layout.preferredHeight: 18
-                radius: 9
-                color: Qt.rgba(1, 1, 1, 0.08)
-
-                Rectangle {
-                    height: parent.height
-                    radius: 9
-                    color: Colors.colPrimary
-                    width: Math.min(brightTrack.width, Math.max(0, (root.brightnessVal / 100) * brightTrack.width))
+                    Text {
+                        text: Math.round(root.brightnessVal) + "%"
+                        font.family: "Geist"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Colors.colTextMuted
+                    }
                 }
 
                 Rectangle {
-                    width: 14
-                    height: 14
-                    radius: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: Math.max(0, Math.min(brightTrack.width - 14, (root.brightnessVal / 100) * brightTrack.width - 7))
-                    color: "#ffffff"
-                }
+                    id: brightTrack
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 10
+                    radius: 5
+                    color: Qt.rgba(1, 1, 1, 0.08)
+
+                    Rectangle {
+                        height: parent.height
+                        radius: 5
+                        color: Colors.colPrimary
+                        width: Math.min(brightTrack.width, Math.max(0, (root.brightnessVal / 100) * brightTrack.width))
+                    }
+
+                    Rectangle {
+                        width: 14
+                        height: 14
+                        radius: 7
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: Math.max(0, Math.min(brightTrack.width - 14, (root.brightnessVal / 100) * brightTrack.width - 7))
+                        color: "#ffffff"
+                    }
 
                 MouseArea {
                     anchors.fill: parent
@@ -267,6 +289,7 @@ Rectangle {
                         }
                     }
                 }
+            }
             }
 
             Rectangle {

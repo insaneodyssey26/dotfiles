@@ -14,13 +14,20 @@ Rectangle {
 
     Behavior on color { ColorAnimation { duration: 150 } }
 
-    property bool wifiExpanded: true
-    property bool btExpanded: false
+    property string activeTab: "wifi" // "wifi" | "bluetooth"
     property bool wifiRadioOn: true
     property bool btRadioOn: false
     property string activeWifiSsid: ""
     property var wifiNetworks: []
     property var btDevices: []
+
+    readonly property int connectedBtCount: {
+        let count = 0
+        for (let i = 0; i < btDevices.length; i++) {
+            if (btDevices[i].connected) count++
+        }
+        return count
+    }
 
     Process {
         id: wirelessQueryProc
@@ -67,6 +74,7 @@ Rectangle {
         id: net
     }
 
+    // Topbar Pill
     RowLayout {
         id: wifiRow
         anchors.centerIn: parent
@@ -107,68 +115,108 @@ Rectangle {
         }
     }
 
+    // Minimalist Wireless Center
     BarPopup {
         id: wifiPopup
         name: "wifi"
         target: root
-        bodyWidth: 320
-        bodyHeight: mainCardCol.implicitHeight + 36
+        bodyWidth: 330
+        readonly property int activeCount: root.activeTab === "wifi"
+            ? (root.wifiRadioOn ? root.wifiNetworks.length : 0)
+            : (root.btRadioOn ? root.btDevices.length : 0)
+        bodyHeight: 132 + Math.max(76, Math.min(250, activeCount * 40))
         onOpened: wirelessQueryProc.running = true
 
         ColumnLayout {
-            id: mainCardCol
             anchors.fill: parent
             anchors.margins: 18
-            spacing: 14
+            spacing: 12
 
+            // Hero Status Header
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 10
 
+                // Status Icon Badge
                 Rectangle {
-                    width: 26
-                    height: 26
-                    radius: 13
-                    color: Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.14)
+                    width: 32
+                    height: 32
+                    radius: 10
+                    color: (root.activeTab === "wifi" ? (root.wifiRadioOn && root.activeWifiSsid !== "") : (root.btRadioOn && root.connectedBtCount > 0))
+                        ? Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.15)
+                        : Qt.rgba(1, 1, 1, 0.06)
+                    Behavior on color { ColorAnimation { duration: 180 } }
 
                     Text {
                         anchors.centerIn: parent
-                        text: "󰖩"
+                        text: root.activeTab === "wifi"
+                            ? (root.wifiRadioOn ? (root.activeWifiSsid !== "" ? "󰤨" : "󰤯") : "󰤮")
+                            : (root.btRadioOn ? (root.connectedBtCount > 0 ? "󰂱" : "󰂯") : "󰂲")
                         font.family: "Symbols Nerd Font"
-                        font.pixelSize: 14
-                        color: Colors.colPrimary
+                        font.pixelSize: 16
+                        color: (root.activeTab === "wifi" ? (root.wifiRadioOn && root.activeWifiSsid !== "") : (root.btRadioOn && root.connectedBtCount > 0))
+                            ? Colors.colPrimary
+                            : Colors.colTextMuted
                     }
                 }
 
-                Text {
-                    text: "WIRELESS CENTER"
-                    font.family: "Geist"
-                    font.pixelSize: 11
-                    font.bold: true
-                    font.letterSpacing: 1.2
-                    color: Colors.colTextMuted
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.activeTab === "wifi"
+                            ? (root.wifiRadioOn ? (root.activeWifiSsid !== "" ? root.activeWifiSsid : "Not Connected") : "Wi-Fi Disabled")
+                            : (root.btRadioOn ? (root.connectedBtCount > 0 ? root.connectedBtCount + " Device" + (root.connectedBtCount > 1 ? "s" : "") + " Active" : "Bluetooth Ready") : "Bluetooth Disabled")
+                        font.family: "Geist"
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: Colors.colText
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        text: root.activeTab === "wifi"
+                            ? (net.isConnected ? net.speedStr : "Wireless")
+                            : "Paired Devices"
+                        font.family: "Geist"
+                        font.pixelSize: 11
+                        color: Colors.colTextMuted
+                    }
                 }
 
-                Item { Layout.fillWidth: true }
-
+                // Refresh
                 Rectangle {
-                    implicitWidth: 28
-                    implicitHeight: 28
-                    radius: 14
-                    color: nmtuiBtnMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.05)
-                    border.color: Qt.rgba(1, 1, 1, 0.08)
-                    border.width: 1
+                    width: 26; height: 26; radius: 13
+                    color: refreshMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰑐"
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 14
+                        color: Colors.colTextMuted
+                    }
+                    MouseArea {
+                        id: refreshMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: wirelessQueryProc.running = true
+                    }
+                }
 
+                // nmtui
+                Rectangle {
+                    width: 26; height: 26; radius: 13
+                    color: nmtuiMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
                     Text {
                         anchors.centerIn: parent
                         text: "󱘖"
                         font.family: "Symbols Nerd Font"
-                        font.pixelSize: 13
-                        color: Colors.colText
+                        font.pixelSize: 14
+                        color: Colors.colTextMuted
                     }
-
                     MouseArea {
-                        id: nmtuiBtnMouse
+                        id: nmtuiMouse
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -181,395 +229,324 @@ Rectangle {
                 }
             }
 
-            Rectangle {
-                id: wifiSectionRect
+            // Minimal Underline Tabs + Inline Power Toggle
+            Item {
                 Layout.fillWidth: true
-                implicitHeight: wifiHeaderWrap.implicitHeight + (root.wifiExpanded ? (wifiAccordionCol.implicitHeight + 14) : 0) + 16
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border.color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
-                clip: true
+                height: 30
 
-                Behavior on implicitHeight {
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                }
-
-                ColumnLayout {
+                RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
+                    spacing: 18
 
+                    // Wi-Fi Tab
                     Item {
-                        id: wifiHeaderWrap
-                        Layout.fillWidth: true
-                        implicitHeight: wifiHeaderRow.implicitHeight
-
-                        RowLayout {
-                            id: wifiHeaderRow
+                        id: wifiTabBtn
+                        implicitWidth: wifiTabLabel.implicitWidth
+                        Layout.fillHeight: true
+                        Text {
+                            id: wifiTabLabel
+                            anchors.centerIn: parent
+                            text: "Wi-Fi"
+                            font.family: "Geist"
+                            font.pixelSize: 12
+                            font.bold: root.activeTab === "wifi"
+                            color: root.activeTab === "wifi" ? Colors.colText : Colors.colTextMuted
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+                        MouseArea {
                             anchors.fill: parent
-                            spacing: 8
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.activeTab = "wifi"
+                        }
+                    }
 
-                            Text {
-                                text: root.wifiRadioOn ? (net.isConnected ? "󰤨" : "󰤮") : "󰤮"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 14
-                                color: root.wifiRadioOn ? Colors.colPrimary : Colors.colTextMuted
-                            }
+                    // Bluetooth Tab
+                    Item {
+                        id: btTabBtn
+                        implicitWidth: btTabLabel.implicitWidth
+                        Layout.fillHeight: true
+                        Text {
+                            id: btTabLabel
+                            anchors.centerIn: parent
+                            text: "Bluetooth"
+                            font.family: "Geist"
+                            font.pixelSize: 12
+                            font.bold: root.activeTab === "bluetooth"
+                            color: root.activeTab === "bluetooth" ? Colors.colText : Colors.colTextMuted
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.activeTab = "bluetooth"
+                        }
+                    }
 
-                            Text {
-                                text: "Wi-Fi Networks"
-                                font.family: "Geist"
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: Colors.colText
-                            }
+                    Item { Layout.fillWidth: true }
 
-                            Item { Layout.fillWidth: true }
+                    // Inline Radio Toggle for Active Tab
+                    Rectangle {
+                        readonly property bool isOn: root.activeTab === "wifi" ? root.wifiRadioOn : root.btRadioOn
+                        width: 34; height: 18; radius: 9
+                        color: isOn ? Colors.colPrimary : Qt.rgba(1, 1, 1, 0.16)
+                        Behavior on color { ColorAnimation { duration: 150 } }
 
-                            Text {
-                                text: root.wifiRadioOn ? (root.activeWifiSsid !== "" ? root.activeWifiSsid : "Disconnected") : "Off"
-                                font.family: "Geist"
-                                font.pixelSize: 11
-                                color: Colors.colTextMuted
-                                visible: !root.wifiExpanded
-                                elide: Text.ElideRight
-                                Layout.maximumWidth: 100
-                            }
-
-                            Rectangle {
-                                width: 32
-                                height: 18
-                                radius: 9
-                                color: root.wifiRadioOn ? Colors.colPrimary : Qt.rgba(1, 1, 1, 0.15)
-
-                                Behavior on color { ColorAnimation { duration: 150 } }
-
-                                Rectangle {
-                                    width: 14
-                                    height: 14
-                                    radius: 7
-                                    color: root.wifiRadioOn ? Colors.colOnPrimary : Colors.colTextMuted
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    x: root.wifiRadioOn ? parent.width - width - 2 : 2
-                                    Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        cmdProc.command = ["nmcli", "radio", "wifi", (root.wifiRadioOn ? "off" : "on")]
-                                        cmdProc.running = true
-                                    }
-                                }
-                            }
-
-                            Text {
-                                text: root.wifiExpanded ? "󰅃" : "󰅀"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 12
-                                color: Colors.colTextMuted
-                            }
+                        Rectangle {
+                            width: 14; height: 14; radius: 7
+                            y: 2
+                            x: parent.isOn ? 18 : 2
+                            color: "#ffffff"
+                            Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
                         }
 
                         MouseArea {
                             anchors.fill: parent
-                            anchors.rightMargin: 40
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.wifiExpanded = !root.wifiExpanded
-                        }
-                    }
-
-                    ColumnLayout {
-                        id: wifiAccordionCol
-                        Layout.fillWidth: true
-                        spacing: 4
-                        opacity: root.wifiExpanded ? 1.0 : 0.0
-                        visible: opacity > 0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
-                        }
-
-                        Repeater {
-                            model: root.wifiNetworks.slice(0, 5)
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 32
-                                radius: 7
-                                color: modelData.active ? Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.16)
-                                                        : (netHover.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.03))
-                                border.color: modelData.active ? Colors.colPrimary : "transparent"
-                                border.width: modelData.active ? 1 : 0
-
-                                Behavior on color { ColorAnimation { duration: 120 } }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 8
-
-                                    Text {
-                                        text: {
-                                            if (modelData.signal > 75) return "󰤨"
-                                            if (modelData.signal > 50) return "󰤥"
-                                            if (modelData.signal > 25) return "󰤢"
-                                            return "󰤟"
-                                        }
-                                        font.family: "Symbols Nerd Font"
-                                        font.pixelSize: 13
-                                        color: modelData.active ? Colors.colPrimary : Colors.colTextMuted
-                                    }
-
-                                    Text {
-                                        text: modelData.ssid
-                                        font.family: "Geist"
-                                        font.pixelSize: 12
-                                        font.bold: modelData.active
-                                        color: modelData.active ? Colors.colPrimary : Colors.colText
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        visible: modelData.locked
-                                        text: "󰌾"
-                                        font.family: "Symbols Nerd Font"
-                                        font.pixelSize: 11
-                                        color: Colors.colTextMuted
-                                    }
-
-                                    Text {
-                                        visible: modelData.active
-                                        text: "󰄬"
-                                        font.family: "Symbols Nerd Font"
-                                        font.pixelSize: 12
-                                        color: Colors.colPrimary
+                            onClicked: {
+                                if (root.activeTab === "wifi") {
+                                    let state = root.wifiRadioOn ? "off" : "on"
+                                    root.wifiRadioOn = !root.wifiRadioOn
+                                    cmdProc.command = ["nmcli", "radio", "wifi", state]
+                                } else {
+                                    let state = root.btRadioOn ? "off" : "on"
+                                    root.btRadioOn = !root.btRadioOn
+                                    if (state === "on") {
+                                        cmdProc.command = ["sh", "-c", "rfkill unblock bluetooth && bluetoothctl power on"]
+                                    } else {
+                                        cmdProc.command = ["bluetoothctl", "power", "off"]
                                     }
                                 }
-
-                                MouseArea {
-                                    id: netHover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (!modelData.active) {
-                                            cmdProc.command = ["nmcli", "dev", "wifi", "connect", modelData.ssid]
-                                            cmdProc.running = true
-                                        }
-                                    }
-                                }
+                                cmdProc.running = true
                             }
                         }
-
-                        Text {
-                            visible: root.wifiNetworks.length === 0
-                            text: root.wifiRadioOn ? "No networks in range" : "Wi-Fi is turned off"
-                            font.family: "Geist"
-                            font.pixelSize: 11
-                            color: Colors.colTextMuted
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: 4
-                            Layout.bottomMargin: 4
-                        }
                     }
+                }
+
+                // Sliding Tab Underline
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    height: 2
+                    radius: 1
+                    color: Colors.colPrimary
+                    x: root.activeTab === "wifi" ? wifiTabBtn.x : btTabBtn.x
+                    width: root.activeTab === "wifi" ? wifiTabBtn.width : btTabBtn.width
+                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: Qt.rgba(1, 1, 1, 0.07)
+                    z: -1
                 }
             }
 
-            Rectangle {
-                id: btSectionRect
+            // Sliding & Fading Scrollable Lists
+            Item {
                 Layout.fillWidth: true
-                implicitHeight: btHeaderWrap.implicitHeight + (root.btExpanded ? (btAccordionCol.implicitHeight + 14) : 0) + 16
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border.color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
+                Layout.fillHeight: true
                 clip: true
 
-                Behavior on implicitHeight {
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                }
+                Flickable {
+                    id: wifiFlick
+                    width: parent.width
+                    height: parent.height
+                    contentHeight: wifiListCol.implicitHeight
+                    x: root.activeTab === "wifi" ? 0 : -24
+                    opacity: root.activeTab === "wifi" ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
 
+                // Wi-Fi List
                 ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
+                    id: wifiListCol
+                    width: parent.width
+                    spacing: 2
+                    visible: root.activeTab === "wifi"
 
-                    Item {
-                        id: btHeaderWrap
-                        Layout.fillWidth: true
-                        implicitHeight: btHeaderRow.implicitHeight
+                    Repeater {
+                        model: root.wifiRadioOn ? root.wifiNetworks : []
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 38
+                            radius: 8
+                            color: wifiItemMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
 
-                        RowLayout {
-                            id: btHeaderRow
-                            anchors.fill: parent
-                            spacing: 8
-
-                            Text {
-                                text: root.btRadioOn ? "󰂯" : "󰂲"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 14
-                                color: root.btRadioOn ? Colors.colPrimary : Colors.colTextMuted
-                            }
-
-                            Text {
-                                text: "Bluetooth Devices"
-                                font.family: "Geist"
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: Colors.colText
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            Text {
-                                text: {
-                                    if (!root.btRadioOn) return "Off"
-                                    for (let i = 0; i < root.btDevices.length; i++) {
-                                        if (root.btDevices[i].connected) return root.btDevices[i].name
-                                    }
-                                    return "Disconnected"
-                                }
-                                font.family: "Geist"
-                                font.pixelSize: 11
-                                color: Colors.colTextMuted
-                                visible: !root.btExpanded
-                                elide: Text.ElideRight
-                                Layout.maximumWidth: 100
-                            }
-
+                            // Left active indicator
                             Rectangle {
-                                width: 32
+                                visible: modelData.active
+                                width: 3
                                 height: 18
-                                radius: 9
-                                color: root.btRadioOn ? Colors.colPrimary : Qt.rgba(1, 1, 1, 0.15)
+                                radius: 1.5
+                                anchors.left: parent.left
+                                anchors.leftMargin: 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: Colors.colPrimary
+                            }
 
-                                Behavior on color { ColorAnimation { duration: 150 } }
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 8
+                                spacing: 10
 
-                                Rectangle {
-                                    width: 14
-                                    height: 14
-                                    radius: 7
-                                    color: root.btRadioOn ? Colors.colOnPrimary : Colors.colTextMuted
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    x: root.btRadioOn ? parent.width - width - 2 : 2
-                                    Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                Text {
+                                    text: modelData.signal > 75 ? "󰤨" : (modelData.signal > 50 ? "󰤥" : (modelData.signal > 25 ? "󰤢" : "󰤟"))
+                                    font.family: "Symbols Nerd Font"
+                                    font.pixelSize: 14
+                                    color: modelData.active ? Colors.colPrimary : Colors.colTextMuted
                                 }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        let target = root.btRadioOn ? "off" : "on"
-                                        root.btRadioOn = !root.btRadioOn
-                                        cmdProc.command = ["python3", "/home/masum/dotfiles/scripts/wireless-devices.py", "toggle-bt", target]
-                                        cmdProc.running = true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.ssid
+                                    font.family: "Geist"
+                                    font.pixelSize: 13
+                                    font.bold: modelData.active
+                                    color: modelData.active ? Colors.colPrimary : Colors.colText
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: modelData.security !== "" && modelData.security !== "--"
+                                    text: "󰌾"
+                                    font.family: "Symbols Nerd Font"
+                                    font.pixelSize: 11
+                                    color: Colors.colTextMuted
+                                }
+
+                                Text {
+                                    text: modelData.active ? "Connected" : modelData.signal + "%"
+                                    font.family: "Geist"
+                                    font.pixelSize: 11
+                                    color: modelData.active ? Colors.colPrimary : Colors.colTextMuted
+                                }
+                            }
+
+                            MouseArea {
+                                id: wifiItemMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (modelData.active) {
+                                        cmdProc.command = ["nmcli", "con", "down", modelData.ssid]
+                                    } else {
+                                        cmdProc.command = ["nmcli", "dev", "wifi", "connect", modelData.ssid]
                                     }
+                                    cmdProc.running = true
                                 }
                             }
-
-                            Text {
-                                text: root.btExpanded ? "󰅃" : "󰅀"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 12
-                                color: Colors.colTextMuted
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.rightMargin: 40
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.btExpanded = !root.btExpanded
                         }
                     }
 
-                    ColumnLayout {
-                        id: btAccordionCol
-                        Layout.fillWidth: true
-                        spacing: 4
-                        opacity: root.btExpanded ? 1.0 : 0.0
-                        visible: opacity > 0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
-                        }
-
-                        Repeater {
-                            model: root.btDevices
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 32
-                                radius: 7
-                                color: modelData.connected ? Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.16)
-                                                           : (btDevHover.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.03))
-                                border.color: modelData.connected ? Colors.colPrimary : "transparent"
-                                border.width: modelData.connected ? 1 : 0
-
-                                Behavior on color { ColorAnimation { duration: 120 } }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 8
-
-                                    Text {
-                                        text: modelData.icon || "󰂯"
-                                        font.family: "Symbols Nerd Font"
-                                        font.pixelSize: 13
-                                        color: modelData.connected ? Colors.colPrimary : Colors.colTextMuted
-                                    }
-
-                                    Text {
-                                        text: modelData.name
-                                        font.family: "Geist"
-                                        font.pixelSize: 12
-                                        font.bold: modelData.connected
-                                        color: modelData.connected ? Colors.colPrimary : Colors.colText
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        text: modelData.connected ? "Connected" : "Disconnected"
-                                        font.family: "Geist"
-                                        font.pixelSize: 10
-                                        color: modelData.connected ? Colors.colPrimary : Colors.colTextMuted
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: btDevHover
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        let action = modelData.connected ? "disconnect" : "connect"
-                                        cmdProc.command = ["bluetoothctl", action, modelData.mac]
-                                        cmdProc.running = true
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            visible: root.btDevices.length === 0
-                            text: root.btRadioOn ? "No paired devices" : "Bluetooth is turned off"
-                            font.family: "Geist"
-                            font.pixelSize: 11
-                            color: Colors.colTextMuted
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: 4
-                            Layout.bottomMargin: 4
-                        }
+                    Text {
+                        visible: !root.wifiRadioOn || root.wifiNetworks.length === 0
+                        text: root.wifiRadioOn ? "No networks found" : "Wi-Fi is turned off"
+                        font.family: "Geist"
+                        font.pixelSize: 12
+                        color: Colors.colTextMuted
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 60
+                    }
                     }
                 }
+
+                Flickable {
+                    id: btFlick
+                    width: parent.width
+                    height: parent.height
+                    contentHeight: btListCol.implicitHeight
+                    x: root.activeTab === "bluetooth" ? 0 : 24
+                    opacity: root.activeTab === "bluetooth" ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
+
+                    // Bluetooth List
+                    ColumnLayout {
+                        id: btListCol
+                        width: parent.width
+                        spacing: 2
+
+                    Repeater {
+                        model: root.btRadioOn ? root.btDevices : []
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 38
+                            radius: 8
+                            color: btItemMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+
+                            Rectangle {
+                                visible: modelData.connected
+                                width: 3
+                                height: 18
+                                radius: 1.5
+                                anchors.left: parent.left
+                                anchors.leftMargin: 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: Colors.colPrimary
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 8
+                                spacing: 10
+
+                                Text {
+                                    text: modelData.icon || "󰂯"
+                                    font.family: "Symbols Nerd Font"
+                                    font.pixelSize: 14
+                                    color: modelData.connected ? Colors.colPrimary : Colors.colTextMuted
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.name
+                                    font.family: "Geist"
+                                    font.pixelSize: 13
+                                    font.bold: modelData.connected
+                                    color: modelData.connected ? Colors.colPrimary : Colors.colText
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    text: modelData.connected ? "Connected" : "Paired"
+                                    font.family: "Geist"
+                                    font.pixelSize: 11
+                                    color: modelData.connected ? Colors.colPrimary : Colors.colTextMuted
+                                }
+                            }
+
+                            MouseArea {
+                                id: btItemMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    let action = modelData.connected ? "disconnect" : "connect"
+                                    cmdProc.command = ["bluetoothctl", action, modelData.mac]
+                                    cmdProc.running = true
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !root.btRadioOn || root.btDevices.length === 0
+                        text: root.btRadioOn ? "No paired devices" : "Bluetooth is turned off"
+                        font.family: "Geist"
+                        font.pixelSize: 12
+                        color: Colors.colTextMuted
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 60
+                    }
+                }
+            }
             }
         }
     }

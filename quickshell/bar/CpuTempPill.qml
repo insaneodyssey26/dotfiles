@@ -60,191 +60,150 @@ Rectangle {
         id: sysPopup
         name: "cpu"
         target: root
-        bodyWidth: 320
-        bodyHeight: telemetry.implicitHeight + 36
+        bodyWidth: 360
+        bodyHeight: 330
 
         ColumnLayout {
-            id: telemetry
             anchors.fill: parent
             anchors.margins: 18
-            spacing: 16
+            spacing: 14
 
+            // Hero Header
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 10
 
-                ColumnLayout {
-                    spacing: 1
-
+                Rectangle {
+                    width: 32; height: 32; radius: 10
+                    color: Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.14)
                     Text {
-                        text: "System"
-                        font.family: "Geist"
-                        font.pixelSize: 15
-                        font.bold: true
-                        color: Colors.colText
-                    }
-
-                    Text {
-                        text: sysMon.cpuModel
-                        font.family: "Geist"
-                        font.pixelSize: 11
-                        font.bold: true
-                        color: Colors.colTextMuted
+                        anchors.centerIn: parent
+                        text: "󰍛"
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 16
+                        color: Colors.colPrimary
                     }
                 }
 
-                Item { Layout.fillWidth: true }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        text: "System"
+                        font.family: "Geist"
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: Colors.colText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: sysMon.cpuModel
+                        font.family: "Geist"
+                        font.pixelSize: 11
+                        color: Colors.colTextMuted
+                        elide: Text.ElideRight
+                    }
+                }
 
-                CircleButton {
-                    implicitWidth: 32
-                    glyph: "󰓅"
-                    glyphSize: 14
-                    onActivated: {
-                        btopProc.running = true
-                        PopupManager.closeAll()
+                Rectangle {
+                    width: 28; height: 28; radius: 14
+                    color: btopMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰓅"
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 14
+                        color: Colors.colTextMuted
+                    }
+                    MouseArea {
+                        id: btopMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            btopProc.running = true
+                            PopupManager.closeAll()
+                        }
                     }
                 }
             }
 
+            // 3-Ring Gauges (CPU, RAM, GPU)
             RowLayout {
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 14
+                spacing: 8
 
                 StatRing {
                     Layout.fillWidth: true
                     value: sysMon.cpuUsage
                     label: "CPU"
-                    detail: sysMon.tempC > 0 ? sysMon.tempC + "°C" : ""
-                    tint: sysMon.tempC >= 75 ? Colors.colError : Colors.colPrimary
+                    detail: Math.round(sysMon.tempC) + "°C"
+                    tint: sysMon.tempC >= 80 ? Colors.colError : Colors.colPrimary
                 }
 
                 StatRing {
                     Layout.fillWidth: true
                     value: sysMon.memUsage
-                    label: "Memory"
-                    detail: sysMon.memStr.split(" / ")[0]
-                    tint: Colors.colSecondary
+                    label: "RAM"
+                    detail: sysMon.memStr
+                    tint: Colors.colPrimary
                 }
 
                 StatRing {
                     Layout.fillWidth: true
                     value: sysMon.gpuUsage
                     label: "GPU"
-                    detail: sysMon.gpuTemp > 0 ? sysMon.gpuTemp + "°C" : "Idle"
-                    tint: Colors.colPrimary
+                    detail: sysMon.gpuTemp + "°C • " + Math.round(sysMon.gpuPower) + "W"
+                    tint: sysMon.gpuTemp >= 80 ? Colors.colError : Colors.colPrimary
                 }
             }
 
+            // Memory Bar
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 7
+                spacing: 5
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: "Memory"; font.family: "Geist"; font.pixelSize: 12; font.bold: true; color: Colors.colText }
+                    Item { Layout.fillWidth: true }
+                    Text { text: sysMon.memStr + " (" + Math.round(sysMon.memUsage) + "%)"; font.family: "Geist"; font.pixelSize: 11; color: Colors.colTextMuted }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; height: 7; radius: 3.5; color: Qt.rgba(1, 1, 1, 0.08)
+                    Rectangle {
+                        height: parent.height; radius: 3.5
+                        width: Math.max(6, Math.min(parent.width, (sysMon.memUsage / 100) * parent.width))
+                        color: Colors.colPrimary
+                        Behavior on width { NumberAnimation { duration: 200 } }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1, 1, 1, 0.07) }
+
+            // Fan Speed + Uptime (one line) & Local IP (one line)
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 8
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 8
 
-                    Text {
-                        text: "Disk"
-                        font.family: "Geist"
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: Colors.colTextMuted
+                    RowLayout {
+                        spacing: 6
+                        Text { text: "󰈐"; font.family: "Symbols Nerd Font"; font.pixelSize: 13; color: Colors.colPrimary }
+                        Text { text: sysMon.cpuFanRpm + " / " + sysMon.gpuFanRpm + " RPM"; font.family: "Geist"; font.pixelSize: 12; font.bold: true; color: Colors.colText }
                     }
 
                     Item { Layout.fillWidth: true }
 
-                    Text {
-                        text: sysMon.diskDetailStr + "  ·  " + sysMon.diskUsageStr
-                        font.family: "Geist"
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: Colors.colText
+                    RowLayout {
+                        spacing: 6
+                        Text { text: "󰥔"; font.family: "Symbols Nerd Font"; font.pixelSize: 13; color: Colors.colPrimary }
+                        Text { text: sysMon.uptimeStr.replace("up ", ""); font.family: "Geist"; font.pixelSize: 12; color: Colors.colTextMuted }
                     }
                 }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 6
-                    radius: 3
-                    color: Qt.rgba(1, 1, 1, 0.07)
-
-                    Rectangle {
-                        height: parent.height
-                        radius: 3
-                        color: Colors.colOutline
-                        width: Math.max(6, (sysMon.diskUsagePct / 100) * parent.width)
-
-                        Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-                    }
-                }
-            }
-
-            GridLayout {
-                Layout.fillWidth: true
-                columns: 2
-                columnSpacing: 8
-                rowSpacing: 8
-
-                InfoChip {
-                    Layout.fillWidth: true
-                    glyph: "󰈐"
-                    label: "CPU fan"
-                    value: sysMon.cpuFanRpm > 0 ? sysMon.cpuFanRpm + " rpm" : "Quiet"
-                }
-
-                InfoChip {
-                    Layout.fillWidth: true
-                    glyph: "󰈐"
-                    label: "GPU fan"
-                    value: sysMon.gpuFanRpm > 0 ? sysMon.gpuFanRpm + " rpm" : "Quiet"
-                }
-
-                InfoChip {
-                    Layout.fillWidth: true
-                    glyph: "󰍛"
-                    label: "VRAM"
-                    value: sysMon.gpuMemStr
-                }
-
-                InfoChip {
-                    Layout.fillWidth: true
-                    glyph: "󱐋"
-                    label: "GPU power"
-                    value: sysMon.gpuPower.toFixed(1) + " W"
-                }
-
-                InfoChip {
-                    id: ipChip
-                    property bool copied: false
-
-                    Layout.fillWidth: true
-                    Layout.columnSpan: 2
-                    interactive: true
-                    glyph: copied ? "󰄬" : "󰩟"
-                    label: copied ? "Copied" : "IP address"
-                    value: sysMon.localIp
-                    tint: copied ? "#50fa7b" : Colors.colPrimary
-                    onActivated: {
-                        wlCopyProc.command = ["wl-copy", "" + sysMon.localIp]
-                        wlCopyProc.running = true
-                        copied = true
-                        copyTimer.restart()
-                    }
-
-                    Timer {
-                        id: copyTimer
-                        interval: 1800
-                        onTriggered: ipChip.copied = false
-                    }
-                }
-            }
-
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: sysMon.uptimeStr
-                font.family: "Geist"
-                font.pixelSize: 11
-                font.bold: true
-                color: Colors.colTextMuted
             }
         }
     }

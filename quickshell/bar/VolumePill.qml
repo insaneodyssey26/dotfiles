@@ -203,52 +203,85 @@ Rectangle {
         }
     }
 
+    property string activeTab: "output" // "output" | "input"
+
     BarPopup {
         id: volPopup
         name: "volume"
         target: root
-        bodyWidth: 330
-        bodyHeight: mainCol.implicitHeight + 28
+        bodyWidth: 340
+        readonly property int activeCount: root.activeTab === "output"
+            ? root.audioSinks.length
+            : root.audioSources.length
+        bodyHeight: 164 + Math.max(76, Math.min(210, activeCount * 40))
         onOpened: root.refreshAll()
 
         ColumnLayout {
-            id: mainCol
             anchors.fill: parent
-            anchors.margins: 14
+            anchors.margins: 18
             spacing: 12
 
+            // Hero Status Header
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 26
-                Layout.leftMargin: 4
-                Layout.rightMargin: 4
-                spacing: 8
+                spacing: 10
 
-                Text {
-                    text: "Audio Control"
-                    font.family: "Geist"
-                    font.pixelSize: 14
-                    font.bold: true
-                    color: Colors.colText
-                    Layout.alignment: Qt.AlignVCenter
+                Rectangle {
+                    width: 32
+                    height: 32
+                    radius: 10
+                    readonly property bool muted: root.activeTab === "output" ? root.isMuted : root.isMicMuted
+                    color: muted
+                        ? Qt.rgba(Colors.colError.r, Colors.colError.g, Colors.colError.b, 0.16)
+                        : Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.14)
+                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.activeTab === "output"
+                            ? (root.isMuted ? "󰝟" : (root.vol > 50 ? "󰕾" : (root.vol > 0 ? "󰖀" : "󰕿")))
+                            : (root.isMicMuted ? "󰍭" : "󰍬")
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: 16
+                        color: parent.muted ? Colors.colError : Colors.colPrimary
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        text: root.activeTab === "output" ? "Output Volume" : "Input Microphone"
+                        font.family: "Geist"
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: Colors.colText
+                    }
+                    Text {
+                        text: root.activeTab === "output"
+                            ? (root.isMuted ? "Muted" : Math.round(root.vol) + "%")
+                            : (root.isMicMuted ? "Muted" : Math.round(root.micVol) + "%")
+                        font.family: "Geist"
+                        font.pixelSize: 11
+                        color: Colors.colTextMuted
+                    }
                 }
 
                 Item { Layout.fillWidth: true }
 
+                // pavucontrol button
                 Rectangle {
-                    width: 26
-                    height: 26
-                    radius: 13
-                    color: pavuHover.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                    width: 28; height: 28; radius: 14
+                    color: pavuMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
                     Text {
                         anchors.centerIn: parent
                         text: "󰓃"
                         font.family: "Symbols Nerd Font"
-                        font.pixelSize: 13
-                        color: Colors.colPrimary
+                        font.pixelSize: 14
+                        color: Colors.colTextMuted
                     }
                     MouseArea {
-                        id: pavuHover
+                        id: pavuMouse
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -260,312 +293,202 @@ Rectangle {
                 }
             }
 
-            Rectangle {
+            // Sliding Underline Tabs + Inline Mute Toggle
+            Item {
                 Layout.fillWidth: true
-                implicitHeight: outVolCol.implicitHeight + 20
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border.color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
+                height: 30
 
-                ColumnLayout {
-                    id: outVolCol
+                RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Rectangle {
-                            width: 24
-                            height: 24
-                            radius: 12
-                            color: muteHover.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.08)
-                            Text {
-                                anchors.centerIn: parent
-                                text: root.isMuted ? "󰝟" : "󰕾"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 13
-                                color: root.isMuted ? Colors.colError : Colors.colPrimary
-                            }
-                            MouseArea {
-                                id: muteHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.toggleMute()
-                            }
-                        }
-
-                        Text {
-                            text: "Speaker Volume"
-                            font.family: "Geist"
-                            font.pixelSize: 12
-                            font.bold: true
-                            color: Colors.colText
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Text {
-                            text: root.isMuted ? "Muted" : (Math.round(root.vol) + "%")
-                            font.family: "Geist"
-                            font.pixelSize: 12
-                            font.bold: true
-                            color: root.isMuted ? Colors.colError : Colors.colPrimary
-                        }
-                    }
-
-                    Rectangle {
-                        id: sliderTrack
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 18
-                        radius: 9
-                        color: Qt.rgba(1, 1, 1, 0.08)
-
-                        Rectangle {
-                            height: parent.height
-                            radius: 9
-                            color: root.isMuted ? Colors.colError : Colors.colPrimary
-                            width: Math.min(sliderTrack.width, Math.max(0, (root.vol / 100) * sliderTrack.width))
-                        }
-
-                        Rectangle {
-                            width: 14
-                            height: 14
-                            radius: 7
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Math.max(0, Math.min(sliderTrack.width - 14, (root.vol / 100) * sliderTrack.width - 7))
-                            color: "#ffffff"
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            preventStealing: true
-                            onClicked: (mouse) => {
-                                let ratio = Math.max(0, Math.min(1, mouse.x / sliderTrack.width))
-                                root.setVolumePercent(ratio * 100)
-                            }
-                            onPositionChanged: (mouse) => {
-                                if (pressed) {
-                                    let ratio = Math.max(0, Math.min(1, mouse.x / sliderTrack.width))
-                                    root.setVolumePercent(ratio * 100)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: inMicCol.implicitHeight + 20
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border.color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
-
-                ColumnLayout {
-                    id: inMicCol
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Rectangle {
-                            width: 24
-                            height: 24
-                            radius: 12
-                            color: micMuteHover.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.08)
-                            Text {
-                                anchors.centerIn: parent
-                                text: root.isMicMuted ? "󰍭" : "󰍬"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 13
-                                color: root.isMicMuted ? Colors.colError : Colors.colPrimary
-                            }
-                            MouseArea {
-                                id: micMuteHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.toggleMicMute()
-                            }
-                        }
-
-                        Text {
-                            text: "Microphone Gain"
-                            font.family: "Geist"
-                            font.pixelSize: 12
-                            font.bold: true
-                            color: Colors.colText
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Text {
-                            text: root.isMicMuted ? "Muted" : (Math.round(root.micVol) + "%")
-                            font.family: "Geist"
-                            font.pixelSize: 12
-                            font.bold: true
-                            color: root.isMicMuted ? Colors.colError : Colors.colPrimary
-                        }
-                    }
-
-                    Rectangle {
-                        id: micSliderTrack
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 18
-                        radius: 9
-                        color: Qt.rgba(1, 1, 1, 0.08)
-
-                        Rectangle {
-                            height: parent.height
-                            radius: 9
-                            color: root.isMicMuted ? Colors.colError : Colors.colPrimary
-                            width: Math.min(micSliderTrack.width, Math.max(0, (root.micVol / 100) * micSliderTrack.width))
-                        }
-
-                        Rectangle {
-                            width: 14
-                            height: 14
-                            radius: 7
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Math.max(0, Math.min(micSliderTrack.width - 14, (root.micVol / 100) * micSliderTrack.width - 7))
-                            color: "#ffffff"
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            preventStealing: true
-                            onClicked: (mouse) => {
-                                let ratio = Math.max(0, Math.min(1, mouse.x / micSliderTrack.width))
-                                root.setMicVolumePercent(ratio * 100)
-                            }
-                            onPositionChanged: (mouse) => {
-                                if (pressed) {
-                                    let ratio = Math.max(0, Math.min(1, mouse.x / micSliderTrack.width))
-                                    root.setMicVolumePercent(ratio * 100)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: outHeaderRow.implicitHeight + (root.outputExpanded ? (outAccordionContent.implicitHeight + 12) : 0) + 16
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border.color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
-                clip: true
-
-                Behavior on implicitHeight {
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
+                    spacing: 18
 
                     Item {
-                        id: outHeaderRowWrap
-                        Layout.fillWidth: true
-                        implicitHeight: outHeaderRow.implicitHeight
-
-                        RowLayout {
-                            id: outHeaderRow
+                        id: outTabBtn
+                        implicitWidth: outTabLabel.implicitWidth
+                        Layout.fillHeight: true
+                        Text {
+                            id: outTabLabel
+                            anchors.centerIn: parent
+                            text: "Output"
+                            font.family: "Geist"
+                            font.pixelSize: 12
+                            font.bold: root.activeTab === "output"
+                            color: root.activeTab === "output" ? Colors.colText : Colors.colTextMuted
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+                        MouseArea {
                             anchors.fill: parent
-                            spacing: 8
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.activeTab = "output"
+                        }
+                    }
 
-                            Text {
-                                text: "󰓃"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 13
-                                color: Colors.colPrimary
-                            }
+                    Item {
+                        id: inTabBtn
+                        implicitWidth: inTabLabel.implicitWidth
+                        Layout.fillHeight: true
+                        Text {
+                            id: inTabLabel
+                            anchors.centerIn: parent
+                            text: "Input"
+                            font.family: "Geist"
+                            font.pixelSize: 12
+                            font.bold: root.activeTab === "input"
+                            color: root.activeTab === "input" ? Colors.colText : Colors.colTextMuted
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.activeTab = "input"
+                        }
+                    }
 
-                            Text {
-                                text: "Output Route"
-                                font.family: "Geist"
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: Colors.colText
-                            }
+                    Item { Layout.fillWidth: true }
 
-                            Item { Layout.fillWidth: true }
+                    // Inline Mute Toggle
+                    Rectangle {
+                        readonly property bool muted: root.activeTab === "output" ? root.isMuted : root.isMicMuted
+                        implicitWidth: muteTxt.implicitWidth + 14
+                        height: 22
+                        radius: 11
+                        color: muted ? Qt.rgba(Colors.colError.r, Colors.colError.g, Colors.colError.b, 0.2) : Qt.rgba(1, 1, 1, 0.08)
+                        Behavior on color { ColorAnimation { duration: 150 } }
 
-                            Text {
-                                text: {
-                                    for (let i = 0; i < root.audioSinks.length; i++) {
-                                        if (root.audioSinks[i].active) return root.audioSinks[i].displayName
-                                    }
-                                    return "Default"
-                                }
-                                font.family: "Geist"
-                                font.pixelSize: 11
-                                color: Colors.colTextMuted
-                                visible: !root.outputExpanded
-                            }
-
-                            Text {
-                                text: root.outputExpanded ? "󰅃" : "󰅀"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 12
-                                color: Colors.colTextMuted
-                            }
+                        Text {
+                            id: muteTxt
+                            anchors.centerIn: parent
+                            text: parent.muted ? "Unmute" : "Mute"
+                            font.family: "Geist"
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: parent.muted ? Colors.colError : Colors.colText
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.outputExpanded = !root.outputExpanded
+                            onClicked: {
+                                if (root.activeTab === "output") root.toggleMute()
+                                else root.toggleMicMute()
+                            }
                         }
                     }
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    height: 2
+                    radius: 1
+                    color: Colors.colPrimary
+                    x: root.activeTab === "output" ? outTabBtn.x : inTabBtn.x
+                    width: root.activeTab === "output" ? outTabBtn.width : inTabBtn.width
+                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: Qt.rgba(1, 1, 1, 0.07)
+                    z: -1
+                }
+            }
+
+            // Active Volume Slider
+            Rectangle {
+                id: volTrack
+                Layout.fillWidth: true
+                Layout.preferredHeight: 10
+                radius: 5
+                color: Qt.rgba(1, 1, 1, 0.08)
+                readonly property real currentVal: root.activeTab === "output" ? root.vol : root.micVol
+                readonly property bool currentMuted: root.activeTab === "output" ? root.isMuted : root.isMicMuted
+
+                Rectangle {
+                    height: parent.height
+                    radius: 5
+                    color: volTrack.currentMuted ? Colors.colError : Colors.colPrimary
+                    width: Math.min(volTrack.width, Math.max(0, (volTrack.currentVal / 100) * volTrack.width))
+                }
+
+                Rectangle {
+                    width: 14
+                    height: 14
+                    radius: 7
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.max(0, Math.min(volTrack.width - 14, (volTrack.currentVal / 100) * volTrack.width - 7))
+                    color: "#ffffff"
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    preventStealing: true
+                    onClicked: (mouse) => {
+                        let ratio = Math.max(0, Math.min(1, mouse.x / volTrack.width))
+                        if (root.activeTab === "output") root.setVolumePercent(ratio * 100)
+                        else root.setMicVolumePercent(ratio * 100)
+                    }
+                    onPositionChanged: (mouse) => {
+                        if (pressed) {
+                            let ratio = Math.max(0, Math.min(1, mouse.x / volTrack.width))
+                            if (root.activeTab === "output") root.setVolumePercent(ratio * 100)
+                            else root.setMicVolumePercent(ratio * 100)
+                        }
+                    }
+                }
+            }
+
+            // Sliding & Fading Device Lists
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+
+                Flickable {
+                    width: parent.width
+                    height: parent.height
+                    contentHeight: outListCol.implicitHeight
+                    x: root.activeTab === "output" ? 0 : -24
+                    opacity: root.activeTab === "output" ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
 
                     ColumnLayout {
-                        id: outAccordionContent
-                        Layout.fillWidth: true
-                        spacing: 4
-                        opacity: root.outputExpanded ? 1.0 : 0.0
-                        visible: opacity > 0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
-                        }
+                        id: outListCol
+                        width: parent.width
+                        spacing: 2
 
                         Repeater {
                             model: root.audioSinks
-
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 32
-                                radius: 7
-                                color: modelData.active ? Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.16)
-                                                        : (sinkHover.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.03))
-                                border.color: modelData.active ? Colors.colPrimary : "transparent"
-                                border.width: modelData.active ? 1 : 0
+                                height: 38
+                                radius: 8
+                                color: outItemMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
 
-                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Rectangle {
+                                    visible: modelData.active
+                                    width: 3
+                                    height: 18
+                                    radius: 1.5
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: Colors.colPrimary
+                                }
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 8
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 8
+                                    spacing: 10
 
                                     Text {
-                                        text: modelData.icon || "󰕾"
+                                        text: modelData.icon || "󰓃"
                                         font.family: "Symbols Nerd Font"
                                         font.pixelSize: 13
                                         color: modelData.active ? Colors.colPrimary : Colors.colTextMuted
@@ -573,7 +496,7 @@ Rectangle {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: modelData.displayName
+                                        text: modelData.displayName || ""
                                         font.family: "Geist"
                                         font.pixelSize: 12
                                         font.bold: modelData.active
@@ -583,132 +506,74 @@ Rectangle {
 
                                     Text {
                                         visible: modelData.active
-                                        text: ""
-                                        font.family: "Symbols Nerd Font"
-                                        font.pixelSize: 12
+                                        text: "Active"
+                                        font.family: "Geist"
+                                        font.pixelSize: 11
                                         color: Colors.colPrimary
                                     }
                                 }
 
                                 MouseArea {
-                                    id: sinkHover
+                                    id: outItemMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.setSinkPort(modelData.target, modelData.port)
-                                        root.outputExpanded = false
-                                    }
+                                    onClicked: root.setSinkPort(modelData.target, modelData.port)
                                 }
                             }
                         }
-                    }
-                }
-            }
 
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: inHeaderRow.implicitHeight + (root.inputExpanded ? (inAccordionContent.implicitHeight + 12) : 0) + 16
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border.color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
-                clip: true
-
-                Behavior on implicitHeight {
-                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-                }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
-
-                    Item {
-                        id: inHeaderRowWrap
-                        Layout.fillWidth: true
-                        implicitHeight: inHeaderRow.implicitHeight
-
-                        RowLayout {
-                            id: inHeaderRow
-                            anchors.fill: parent
-                            spacing: 8
-
-                            Text {
-                                text: "󰍬"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 13
-                                color: Colors.colPrimary
-                            }
-
-                            Text {
-                                text: "Input Route"
-                                font.family: "Geist"
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: Colors.colText
-                            }
-
-                            Item { Layout.fillWidth: true }
-
-                            Text {
-                                text: {
-                                    for (let i = 0; i < root.audioSources.length; i++) {
-                                        if (root.audioSources[i].active) return root.audioSources[i].displayName
-                                    }
-                                    return "Default"
-                                }
-                                font.family: "Geist"
-                                font.pixelSize: 11
-                                color: Colors.colTextMuted
-                                visible: !root.inputExpanded
-                            }
-
-                            Text {
-                                text: root.inputExpanded ? "󰅃" : "󰅀"
-                                font.family: "Symbols Nerd Font"
-                                font.pixelSize: 12
-                                color: Colors.colTextMuted
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.inputExpanded = !root.inputExpanded
+                        Text {
+                            visible: root.audioSinks.length === 0
+                            text: "No output devices"
+                            font.family: "Geist"
+                            font.pixelSize: 12
+                            color: Colors.colTextMuted
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.topMargin: 40
                         }
                     }
+                }
+
+                Flickable {
+                    width: parent.width
+                    height: parent.height
+                    contentHeight: inListCol.implicitHeight
+                    x: root.activeTab === "input" ? 0 : 24
+                    opacity: root.activeTab === "input" ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
 
                     ColumnLayout {
-                        id: inAccordionContent
-                        Layout.fillWidth: true
-                        spacing: 4
-                        opacity: root.inputExpanded ? 1.0 : 0.0
-                        visible: opacity > 0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
-                        }
+                        id: inListCol
+                        width: parent.width
+                        spacing: 2
 
                         Repeater {
                             model: root.audioSources
-
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 32
-                                radius: 7
-                                color: modelData.active ? Qt.rgba(Colors.colPrimary.r, Colors.colPrimary.g, Colors.colPrimary.b, 0.16)
-                                                        : (sourceHover.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.03))
-                                border.color: modelData.active ? Colors.colPrimary : "transparent"
-                                border.width: modelData.active ? 1 : 0
+                                height: 38
+                                radius: 8
+                                color: inItemMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
 
-                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Rectangle {
+                                    visible: modelData.active
+                                    width: 3
+                                    height: 18
+                                    radius: 1.5
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: Colors.colPrimary
+                                }
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 8
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 8
+                                    spacing: 10
 
                                     Text {
                                         text: modelData.icon || "󰍬"
@@ -719,7 +584,7 @@ Rectangle {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: modelData.displayName
+                                        text: modelData.displayName || ""
                                         font.family: "Geist"
                                         font.pixelSize: 12
                                         font.bold: modelData.active
@@ -729,24 +594,31 @@ Rectangle {
 
                                     Text {
                                         visible: modelData.active
-                                        text: ""
-                                        font.family: "Symbols Nerd Font"
-                                        font.pixelSize: 12
+                                        text: "Active"
+                                        font.family: "Geist"
+                                        font.pixelSize: 11
                                         color: Colors.colPrimary
                                     }
                                 }
 
                                 MouseArea {
-                                    id: sourceHover
+                                    id: inItemMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.setSourcePort(modelData.target, modelData.port)
-                                        root.inputExpanded = false
-                                    }
+                                    onClicked: root.setSourcePort(modelData.target, modelData.port)
                                 }
                             }
+                        }
+
+                        Text {
+                            visible: root.audioSources.length === 0
+                            text: "No input devices"
+                            font.family: "Geist"
+                            font.pixelSize: 12
+                            color: Colors.colTextMuted
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.topMargin: 40
                         }
                     }
                 }
