@@ -16,6 +16,7 @@ binds {
     Mod+Q { close-window; }
     Mod+B { spawn "brave-origin-beta"; }
     Mod+Shift+B { spawn "brave-origin-beta" "--disable-gpu-compositing"; }
+    Mod+Z { spawn "zen-browser"; }
     Mod+E { spawn "nautilus"; }
     Mod+Shift+E { spawn "kitty" "-e" "yazi"; }
     Mod+C { spawn "gnome-calculator"; }
