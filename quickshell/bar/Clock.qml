@@ -212,8 +212,13 @@ Item {
         target: root
         bodyWidth: 320
         bodyHeight: 330
+        onOpened: {
+            calView.today = new Date()
+            calView.viewingDate = new Date()
+        }
 
         Calendar {
+            id: calView
             anchors.fill: parent
         }
     }

@@ -30,9 +30,6 @@ QtObject {
     property int cpuFanRpm: 0
     property int gpuFanRpm: 0
 
-    // Local IP address
-    property string localIp: "127.0.0.1"
-
     // Store previous CPU tick counters
     property var lastCpuTicks: null
 
@@ -45,18 +42,17 @@ QtObject {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            statFile.reload()
-            memFile.reload()
             if (monitor.tick % 3 === 0) tempFile.reload()
             monitor.tick++
 
-            // Heavy subprocesses only sampled when popup is active or on first start
+            // Only sample popup metrics when popup is active or on first start
             if (PopupManager.isPopupOpen("cpu") || monitor.uptimeStr === "up 0m") {
+                statFile.reload()
+                memFile.reload()
                 diskProcess.running = true
                 uptimeProcess.running = true
                 gpuProcess.running = true
                 fanProcess.running = true
-                ipProcess.running = true
             }
         }
     }
@@ -171,18 +167,6 @@ QtObject {
                 const speeds = text.trim().split(/\s+/)
                 monitor.cpuFanRpm = parseInt(speeds[0]) || 0
                 monitor.gpuFanRpm = parseInt(speeds[1]) || 0
-            }
-        }
-    }
-
-    property Process ipProcess: Process {
-        command: ["bash", "-c", "ip -4 addr show scope global | grep inet | awk '{print $2}' | cut -d/ -f1 | head -n1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let ip = text.trim()
-                if (ip.length > 0) {
-                    monitor.localIp = ip
-                }
             }
         }
     }
